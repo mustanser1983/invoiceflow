@@ -5,3 +5,4 @@ export * from './audit.js';
 export * from './tax.js';
 export * from './master-data.js';
 export * from './sales.js';
+export * from './banking.js';

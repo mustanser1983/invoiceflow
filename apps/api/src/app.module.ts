@@ -15,6 +15,7 @@ import { UsersModule } from './modules/users/users.module.js';
 import { PartiesModule } from './modules/parties/parties.module.js';
 import { ItemsModule } from './modules/items/items.module.js';
 import { SalesModule } from './modules/sales/sales.module.js';
+import { ReceiptsModule } from './modules/receipts/receipts.module.js';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { SalesModule } from './modules/sales/sales.module.js';
     PartiesModule,
     ItemsModule,
     SalesModule,
+    ReceiptsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: RateLimitGuard },

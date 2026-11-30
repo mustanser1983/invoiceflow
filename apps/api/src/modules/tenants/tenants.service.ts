@@ -7,6 +7,7 @@ import {
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import {
+  bankAccounts,
   documentSequences,
   expenseCategories,
   roles,
@@ -19,6 +20,7 @@ import { setContext } from '../../infrastructure/db/transaction-manager.js';
 import { ctx, currentTenant, currentUser } from '../../common/context/request-context.js';
 import { AuditService } from '../audit/audit.service.js';
 import { listMemberships, type MembershipView } from '../access/memberships.js';
+import { todayIn } from '../sales/dates.js';
 import { createDefaultTaxSettings } from '../tax/tax.service.js';
 import {
   DEFAULT_EXPENSE_CATEGORIES,
@@ -109,6 +111,13 @@ export class TenantsService {
     await tx
       .insert(expenseCategories)
       .values(DEFAULT_EXPENSE_CATEGORIES.map((c) => ({ tenantId: id, ...c, isSystem: true })));
+    // TEN-010: a default Cash account (keep in sync with the back-fill in drizzle/0011).
+    await tx.insert(bankAccounts).values({
+      tenantId: id,
+      accountName: 'Cash',
+      accountType: 'cash',
+      openingBalanceDate: todayIn(tenant.timezone),
+    });
 
     await this.audit.record({
       tenantId: id,

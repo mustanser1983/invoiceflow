@@ -38,6 +38,10 @@ All notable changes to Invoiceflow are recorded here. Format follows [Keep a Cha
   - Endpoints: `/quotations` (drafts, calculate, send, accept, reject, convert) and `/invoices` (drafts, calculate, issue, cancel); derived `overdue` and `expired` statuses; draft edits need `If-Match`.
   - `Idempotency-Key` support for posting endpoints (issue, cancel, convert): retries replay the first response.
   - `docs/ACCOUNTING_RULES.md` draft.
+- Sprint 5 — receipts and customer balances (S5-1 – S5-9, S3-4, backend; receipt PDF follows):
+  - Migrations `0010`–`0011`: `bank_accounts` (last-4 digits only), append-only `bank_transactions` (one posting per source document and type), `receipts` (generated `unallocated_amount`, locked once posted), `receipt_allocations`; RLS; a Cash account for every business.
+  - Endpoints: `/bank-accounts`, `/receipts` (create with allocations, allocate later, void), `/customers/:id/opening-balance`, `/customers/:id/outstanding` (ageing), `/customers/:id/statement`.
+  - Concurrency-safe allocation (invoices locked in id order), advances held as customer credit, voids that reopen invoices and reverse the bank entry.
 
 ### Changed
 - ADR-0001 – 0003 accepted (2026-11-27). CODEOWNERS points at @mustanser1983.
