@@ -42,6 +42,11 @@ All notable changes to Invoiceflow are recorded here. Format follows [Keep a Cha
   - Migrations `0010`–`0011`: `bank_accounts` (last-4 digits only), append-only `bank_transactions` (one posting per source document and type), `receipts` (generated `unallocated_amount`, locked once posted), `receipt_allocations`; RLS; a Cash account for every business.
   - Endpoints: `/bank-accounts`, `/receipts` (create with allocations, allocate later, void), `/customers/:id/opening-balance`, `/customers/:id/outstanding` (ageing), `/customers/:id/statement`.
   - Concurrency-safe allocation (invoices locked in id order), advances held as customer credit, voids that reopen invoices and reverse the bank entry.
+- Sprint 6 — purchases and expenses (S6-1 – S6-4, S6-7, S6-8, backend; attachments S6-5/6 follow with document storage):
+  - Migrations `0012`–`0013`: `purchase_bills` (generated `balance_due`, `recoverable_tax`), `purchase_items` (expense category, recoverability snapshot, self-assessed VAT), `supplier_payments`, `supplier_payment_allocations`, `expenses`; RLS; guards locking posted bills, payments and expenses; a supplier invoice number can be posted once per supplier.
+  - Document builder now serves purchases (purchase-cost prices, purchase VAT defaults, sales-only codes refused, recoverability).
+  - Endpoints: `/purchases` (drafts, duplicates check, post, void), `/supplier-payments` (create, allocate, void), `/suppliers/:id/opening-balance|outstanding|statement`, `/expenses` (drafts, quick entry, post, void).
+  - Input VAT rows: recoverable for VAT-registered businesses on recoverable codes; reverse charge self-accounted with matching input and output rows.
 
 ### Changed
 - ADR-0001 – 0003 accepted (2026-11-27). CODEOWNERS points at @mustanser1983.

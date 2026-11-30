@@ -22,8 +22,8 @@ import { taxCodes, type TaxTreatment } from './tax.js';
 // Quotations, invoices and VAT lines (DATABASE_ERD.md §4.3–§4.5). Locking of non-draft
 // documents, RLS and the quotation→invoice FK are in drizzle/0009_sales_rls_and_locks.sql.
 
-const money = (name: string) => numeric(name, { precision: 19, scale: 4 });
-const moneyDefault0 = (name: string) => money(name).notNull().default('0');
+export const money = (name: string) => numeric(name, { precision: 19, scale: 4 });
+export const moneyDefault0 = (name: string) => money(name).notNull().default('0');
 
 export const QUOTATION_STATUSES = [
   'draft',
@@ -49,7 +49,7 @@ export interface PartySnapshot {
 }
 
 /** Header columns shared by quotations and invoices. */
-const documentTotals = {
+export const documentTotals = {
   currencyCode: text('currency_code').notNull().default('AED'),
   pricesIncludeTax: boolean('prices_include_tax').notNull().default(false),
   documentDiscount: moneyDefault0('document_discount'),
@@ -61,7 +61,7 @@ const documentTotals = {
 };
 
 /** Line columns shared by quotation_items and invoice_items. Lines are snapshots (ITM-004). */
-function lineColumns() {
+export function lineColumns() {
   return {
     id: uuid('id').primaryKey().defaultRandom(),
     tenantId: uuid('tenant_id')

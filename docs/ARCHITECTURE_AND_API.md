@@ -411,15 +411,19 @@ Line input (quotations and invoices): `{ itemId?, description?, quantity, unitPr
 ### 8.8 Purchases, supplier payments, expenses
 | Method | Path | Permission |
 |---|---|---|
-| GET / POST | `/purchases` | `purchase.view` / `purchase.create` (draft) |
-| GET / PATCH / DELETE | `/purchases/:id` | draft edit/delete |
-| POST | `/purchases/:id/post` 🔒 · `/void` 🔒 | `purchase.post` / `purchase.void` |
-| GET / POST | `/supplier-payments` 🔒 | `supplier_payment.*` |
-| GET | `/supplier-payments/:id` | |
-| POST | `/supplier-payments/:id/allocate` 🔒 · `/void` 🔒 | |
-| GET / POST | `/expenses` | `expense.view` / `expense.create` — `?post=true` creates and posts in one call 🔒 |
-| GET / PATCH | `/expenses/:id` | draft only |
-| POST | `/expenses/:id/post` 🔒 · `/void` 🔒 | `expense.post` / `expense.void` |
+| GET / POST | `/purchases` | `purchase.view` / `purchase.create` — POST creates a draft bill; lines are like invoice lines plus optional `expenseCategoryId`; prices default to the item's purchase cost and VAT to the tenant's purchase code; due date from supplier terms. List filters `status` (incl. derived `overdue`), `supplierId`, `from`, `to`, `search` (our reference, supplier invoice number, supplier) *(Sprint 6)* |
+| GET | `/purchases/duplicates?supplierId&supplierInvoiceNumber&excludeId` | `purchase.view` — other non-void bills with that supplier invoice number (PUR-002 warning) *(Sprint 6)* |
+| GET / PATCH / DELETE | `/purchases/:id` | draft edit (`If-Match`) / delete *(Sprint 6)* |
+| POST | `/purchases/:id/post` 🔒 · `/void` 🔒 | `purchase.post` / `purchase.void` — post assigns `BILL-…` and writes input VAT (recoverable only for VAT-registered businesses and recoverable codes; reverse charge writes matching input and output rows); a supplier invoice number already posted for the supplier gives `409 DUPLICATE`; void needs nothing paid *(Sprint 6)* |
+| GET / POST | `/supplier-payments` 🔒 | `supplier_payment.view` / `supplier_payment.create` — mirror of receipts: allocations to the supplier's posted bills, `422` over-allocation, money out of the account (−1) *(Sprint 6)* |
+| GET | `/supplier-payments/:id` | `supplier_payment.view` *(Sprint 6)* |
+| POST | `/supplier-payments/:id/allocate` 🔒 · `/void` 🔒 | `supplier_payment.create` / `supplier_payment.void` *(Sprint 6)* |
+| POST | `/suppliers/:id/opening-balance` 🔒 | `supplier.update` — posted `opening_balance` bill `OB-<supplier code>`, no VAT, one per supplier *(Sprint 6)* |
+| GET | `/suppliers/:id/outstanding?asOf` · `/statement?from&to` | `supplier.view` — ageing of open bills, unallocated payments, balance; statement with running balance owed *(Sprint 6)* |
+| GET / POST | `/expenses` | `expense.view` / `expense.create` — POST creates a draft. Only `amount` and `categoryId` are required: the date defaults to today, the account to the business's cash account, the method to the account type, the VAT code to the purchase default, the description to the category; `amountIncludesTax` defaults to `true` (EXP-006) *(Sprint 6)* |
+| POST | `/expenses/quick` 🔒 | `expense.create` + `expense.post` — create and post in one call (EXP-005) *(Sprint 6)* |
+| GET / PATCH / DELETE | `/expenses/:id` | draft only; PATCH needs `If-Match` *(Sprint 6)* |
+| POST | `/expenses/:id/post` 🔒 · `/void` 🔒 | `expense.post` / `expense.void` — post assigns `EXP-…`, takes the money out of the account and writes input VAT; void puts it back and reverses the VAT *(Sprint 6)* |
 
 ### 8.9 Banking
 | Method | Path | Permission |
