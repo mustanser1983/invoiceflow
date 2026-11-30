@@ -271,6 +271,7 @@ Default mapping: Owner = all; Administrator = all except `subscription.manage`; 
 | 428 | `VERSION_REQUIRED` | Draft PATCH without `If-Match: <version>` |
 | 409 | `QUOTATION_EXPIRED` | Accepting or rejecting a quotation past its expiry date |
 | 422 | `ALLOCATION_EXCEEDS_BALANCE` | Allocation larger than the invoice's balance or the receipt's unallocated amount |
+| 409 | `ACCOUNT_HAS_BALANCE` | Deactivating a bank/cash account that still holds money, without confirmation |
 | 503 | `AUTH_NOT_CONFIGURED` | Firebase project or credentials not configured |
 | 503 | `DATABASE_NOT_CONFIGURED` | `DATABASE_URL` not set |
 | 422 | `ALLOCATION_EXCEEDS_BALANCE` | Allocation > receipt unallocated or invoice balance |
@@ -429,14 +430,14 @@ Line input (quotations and invoices): `{ itemId?, description?, quantity, unitPr
 | Method | Path | Permission |
 |---|---|---|
 | GET / POST | `/bank-accounts` | `bank.view` / `bank.manage` (`accountType: bank\|cash`); only the last 4 digits of an account number or IBAN are accepted; every business starts with a Cash account *(Sprint 5)* |
-| GET / PATCH | `/bank-accounts/:id` | includes computed `balance`; the opening balance is fixed once the account has transactions *(Sprint 5)* |
-| GET | `/bank-accounts/:id/transactions?from&to` | running balance |
-| GET | `/bank-accounts/:id/statement?from&to&format=pdf\|xlsx` | `report.export` |
-| GET | `/bank-transactions` | `bank.view` |
-| POST | `/bank-transactions` 🔒 | `bank.transaction.create` — deposit/withdrawal only |
-| POST | `/bank-transactions/:id/reverse` 🔒 | manual entries only |
-| POST | `/bank-transfers` 🔒 | `bank.transfer.create` — creates transfer + 2 bank transactions |
-| POST | `/bank-transfers/:id/void` 🔒 | |
+| GET / PATCH | `/bank-accounts/:id` | includes computed `balance`; the opening balance is fixed once the account has transactions; deactivating an account with a non-zero balance needs `confirmNonZeroBalance: true` (`409 ACCOUNT_HAS_BALANCE`) *(Sprints 5, 7)* |
+| GET | `/bank-accounts/:id/transactions?from&to&page&pageSize` | `bank.view` — `{ account, openingBalance, closingBalance, totalIn, totalOut, entries[] (each with running balance), pagination }`; the running balance is correct on every page *(Sprint 7)* |
+| GET | `/bank-accounts/:id/statement?from&to&format=pdf\|xlsx` | `report.export` — with the Sprint 8 export framework |
+| GET | `/bank-transactions` | `bank.view` — all accounts, newest first; filters `bankAccountId`, `type`, `from`, `to`, `search` (reference, description) *(Sprint 7)* |
+| POST | `/bank-transactions` 🔒 | `bank.transaction.create` — `{ bankAccountId, type: deposit\|withdrawal, amount, transactionDate?, reference?, description }` *(Sprint 7)* |
+| POST | `/bank-transactions/:id/reverse` 🔒 | `bank.transaction.create` — `{ reason }`; manual deposits/withdrawals only, once; entries from documents are reversed by voiding the document *(Sprint 7)* |
+| GET / POST | `/bank-transfers` 🔒 | `bank.view` / `bank.transfer.create` — creates `TRF-…` plus a `transfer_out` and a `transfer_in` entry atomically; accounts must differ, be active and share a currency *(Sprint 7)* |
+| POST | `/bank-transfers/:id/void` 🔒 | `bank.transfer.create` — `{ reason }`; reverses both legs *(Sprint 7)* |
 
 ### 8.10 Tax
 | Method | Path | Permission |

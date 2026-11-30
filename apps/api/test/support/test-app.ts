@@ -33,6 +33,9 @@ export async function resetTestDb(pool: Pool): Promise<void> {
     DELETE FROM audit_logs;
     DELETE FROM tax_transaction_lines;
     DELETE FROM bank_transactions;
+    ALTER TABLE account_transfers DISABLE TRIGGER USER;
+    DELETE FROM account_transfers;
+    ALTER TABLE account_transfers ENABLE TRIGGER USER;
     DELETE FROM supplier_payment_allocations;
     ALTER TABLE supplier_payments DISABLE TRIGGER USER;
     DELETE FROM supplier_payments;
