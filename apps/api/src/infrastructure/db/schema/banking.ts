@@ -209,3 +209,52 @@ export const receiptAllocations = pgTable(
     check('receipt_allocations_amount_chk', sql`${t.allocatedAmount} > 0`),
   ],
 );
+
+/** Money moved between two of the business's own accounts (BNK-003). */
+export const accountTransfers = pgTable(
+  'account_transfers',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    transferNumber: text('transfer_number').notNull(),
+    transferDate: date('transfer_date').notNull(),
+    sourceAccountId: uuid('source_account_id').notNull(),
+    destinationAccountId: uuid('destination_account_id').notNull(),
+    amount: money('amount').notNull(),
+    reference: text('reference'),
+    description: text('description'),
+    status: text('status').$type<'posted' | 'void'>().notNull().default('posted'),
+    voidedAt: timestamp('voided_at', { withTimezone: true }),
+    voidedBy: uuid('voided_by').references(() => users.id),
+    voidReason: text('void_reason'),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique('account_transfers_tenant_id_id_key').on(t.tenantId, t.id),
+    unique('account_transfers_tenant_number_key').on(t.tenantId, t.transferNumber),
+    foreignKey({
+      name: 'account_transfers_source_fk',
+      columns: [t.tenantId, t.sourceAccountId],
+      foreignColumns: [bankAccounts.tenantId, bankAccounts.id],
+    }),
+    foreignKey({
+      name: 'account_transfers_destination_fk',
+      columns: [t.tenantId, t.destinationAccountId],
+      foreignColumns: [bankAccounts.tenantId, bankAccounts.id],
+    }),
+    index('account_transfers_tenant_date_idx').on(t.tenantId, t.transferDate),
+    check('account_transfers_amount_chk', sql`${t.amount} > 0`),
+    check('account_transfers_accounts_chk', sql`${t.sourceAccountId} <> ${t.destinationAccountId}`),
+    check('account_transfers_status_chk', sql`${t.status} IN ('posted','void')`),
+    check(
+      'account_transfers_void_chk',
+      sql`(${t.status} = 'void') = (${t.voidedAt} IS NOT NULL AND ${t.voidReason} IS NOT NULL)`,
+    ),
+  ],
+);

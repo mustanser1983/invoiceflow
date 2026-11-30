@@ -126,10 +126,22 @@ export class BankingService {
   }
 
   /** The opening balance is fixed once the account has transactions. */
-  async update(id: string, input: UpdateAccountInput): Promise<AccountView> {
+  async update(id: string, request: UpdateAccountInput): Promise<AccountView> {
     const { tx } = ctx();
     const tenantId = currentTenant().id;
+    const { confirmNonZeroBalance, ...input } = request;
     const before = await this.get(id);
+    if (
+      input.status === 'inactive' &&
+      before.status === 'active' &&
+      !/^-?0(\.0+)?$/.test(before.balance) &&
+      !confirmNonZeroBalance
+    ) {
+      throw new ConflictException({
+        code: 'ACCOUNT_HAS_BALANCE',
+        message: `This account still holds ${before.balance}. Confirm to deactivate it anyway.`,
+      });
+    }
     if (input.openingBalance !== undefined || input.openingBalanceDate !== undefined) {
       const [{ n } = { n: 0 }] = await tx
         .select({ n: count() })

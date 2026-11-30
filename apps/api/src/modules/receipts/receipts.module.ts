@@ -1,5 +1,10 @@
 import { Module } from '@nestjs/common';
-import { BankAccountsController } from '../banking/banking.controller.js';
+import {
+  BankAccountsController,
+  BankTransactionsController,
+  BankTransfersController,
+} from '../banking/banking.controller.js';
+import { BankTransactionsService } from '../banking/bank-transactions.service.js';
 import { BankingService } from '../banking/banking.service.js';
 import { ReceivablesController } from '../receivables/receivables.controller.js';
 import { ReceivablesService } from '../receivables/receivables.service.js';
@@ -7,10 +12,16 @@ import { SalesModule } from '../sales/sales.module.js';
 import { ReceiptsController } from './receipts.controller.js';
 import { ReceiptsService } from './receipts.service.js';
 
-/** Collections: bank/cash accounts, receipts and customer balances (Sprint 5). */
+/** Banking and collections: accounts, transactions, transfers, receipts, customer balances. */
 @Module({
   imports: [SalesModule],
-  controllers: [BankAccountsController, ReceiptsController, ReceivablesController],
-  providers: [BankingService, ReceiptsService, ReceivablesService],
+  controllers: [
+    BankAccountsController,
+    BankTransactionsController,
+    BankTransfersController,
+    ReceiptsController,
+    ReceivablesController,
+  ],
+  providers: [BankingService, BankTransactionsService, ReceiptsService, ReceivablesService],
 })
 export class ReceiptsModule {}

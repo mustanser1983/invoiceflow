@@ -47,6 +47,10 @@ All notable changes to Invoiceflow are recorded here. Format follows [Keep a Cha
   - Document builder now serves purchases (purchase-cost prices, purchase VAT defaults, sales-only codes refused, recoverability).
   - Endpoints: `/purchases` (drafts, duplicates check, post, void), `/supplier-payments` (create, allocate, void), `/suppliers/:id/opening-balance|outstanding|statement`, `/expenses` (drafts, quick entry, post, void).
   - Input VAT rows: recoverable for VAT-registered businesses on recoverable codes; reverse charge self-accounted with matching input and output rows.
+- Sprint 7 — banking (S7-1 – S7-5, S7-7, backend; statement export S7-6 moves to the Sprint 8 export work):
+  - Migrations `0014`–`0015`: `account_transfers` with RLS and a guard (posted transfers can only be voided, never edited or deleted).
+  - Endpoints: `POST /bank-transactions` (deposits, withdrawals), `POST /bank-transactions/:id/reverse`, `GET /bank-transactions`, `/bank-transfers` (create, list, void), `GET /bank-accounts/:id/transactions` (running balance correct across pages).
+  - Reversals are opposite entries linked to the original, allowed once; deactivating an account with money in it needs confirmation.
 
 ### Changed
 - ADR-0001 – 0003 accepted (2026-11-27). CODEOWNERS points at @mustanser1983.
