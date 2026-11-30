@@ -267,6 +267,9 @@ Default mapping: Owner = all; Administrator = all except `subscription.manage`; 
 | 409 | `INVALID_STATE_TRANSITION` | e.g. issuing a cancelled invoice |
 | 409 | `DUPLICATE` | Unique code/number clash, duplicate conversion |
 | 409 | `IDEMPOTENCY_CONFLICT` | Key reused with different payload |
+| 400 | `IDEMPOTENCY_KEY_REQUIRED` | 🔒 route called without a valid `Idempotency-Key` |
+| 428 | `VERSION_REQUIRED` | Draft PATCH without `If-Match: <version>` |
+| 409 | `QUOTATION_EXPIRED` | Accepting or rejecting a quotation past its expiry date |
 | 503 | `AUTH_NOT_CONFIGURED` | Firebase project or credentials not configured |
 | 503 | `DATABASE_NOT_CONFIGURED` | `DATABASE_URL` not set |
 | 422 | `ALLOCATION_EXCEEDS_BALANCE` | Allocation > receipt unallocated or invoice balance |
@@ -331,33 +334,45 @@ List endpoints take `page`, `pageSize` (≤ 100), `search` (case-insensitive; `%
 | GET / POST / PATCH | `/expense-categories`, `/expense-categories/:id` | `expense.view` / `tenant.settings.update` — 13 defaults per business; rename or deactivate, no delete *(Sprint 3)* |
 
 ### 8.5 Quotations
+Line input (quotations and invoices): `{ itemId?, description?, quantity, unitPrice?, discountAmount?, taxCodeId? }`. Blanks are filled from the item, then the tenant's default sales tax code. Amounts and quantities are decimal strings. Document-level `documentDiscount` and `pricesIncludeTax` are optional. Totals are always calculated by the server (ACCOUNTING_RULES.md).
+
 | Method | Path | Permission |
 |---|---|---|
-| GET / POST | `/quotations` | `quotation.view` / `quotation.create` |
-| GET / PATCH | `/quotations/:id` | `quotation.view` / `quotation.update` (draft only) |
-| POST | `/quotations/:id/send` | `quotation.send` — assigns number |
-| POST | `/quotations/:id/accept` · `/reject` | `quotation.update` |
-| POST | `/quotations/:id/convert` 🔒 | `quotation.convert` — returns draft invoice; 409 `DUPLICATE` if already converted |
-| GET | `/quotations/:id/pdf` | `quotation.view` |
-| POST | `/quotations/calculate` | `quotation.create` — preview totals, no persistence |
+| GET / POST | `/quotations` | `quotation.view` / `quotation.create` — list filters `status` (incl. derived `expired`), `customerId`, `from`, `to`, `search` (number or customer); expiry defaults to the `sales.quotation_validity_days` setting *(Sprint 4)* |
+| GET / PATCH / DELETE | `/quotations/:id` | `quotation.view` / `quotation.update` — draft only; PATCH needs `If-Match: <version>` (`428 VERSION_REQUIRED`, `409 VERSION_CONFLICT`) *(Sprint 4)* |
+| POST | `/quotations/:id/send` | `quotation.send` — recalculates, assigns `QUO-…`, fixes contents; refuses if the expiry date has passed *(Sprint 4)* |
+| POST | `/quotations/:id/accept` · `/reject` | `quotation.update` — sent only; `409 QUOTATION_EXPIRED` after expiry *(Sprint 4)* |
+| POST | `/quotations/:id/convert` 🔒 | `quotation.convert` + `invoice.create` — accepted only; returns the draft invoice (`201`); `409 DUPLICATE` if already converted *(Sprint 4)* |
+| GET | `/quotations/:id/pdf` | `quotation.view` — follow-up PR (needs file storage) |
+| POST | `/quotations/calculate` | `quotation.create` — preview totals, nothing saved *(Sprint 4)* |
 
 ### 8.6 Invoices & credit notes
 | Method | Path | Permission |
 |---|---|---|
-| GET / POST | `/invoices` | `invoice.view` / `invoice.create` (creates draft) |
-| GET / PATCH | `/invoices/:id` | `invoice.view` / `invoice.update` (draft only) |
-| DELETE | `/invoices/:id` | `invoice.update` (draft only) |
-| POST | `/invoices/calculate` | preview totals |
-| POST | `/invoices/:id/issue` 🔒 | `invoice.issue` |
-| POST | `/invoices/:id/cancel` 🔒 | `invoice.cancel` — body `{ reason }` |
-| GET | `/invoices/:id/pdf` | `invoice.view` — returns signed URL |
-| POST | `/invoices/:id/credit-notes` | `credit_note.create` (draft) |
-| GET / PATCH | `/credit-notes/:id` | `invoice.view` / `credit_note.create` |
-| POST | `/credit-notes/:id/issue` 🔒 · `/void` 🔒 | `credit_note.issue` / `credit_note.void` |
-| GET | `/credit-notes/:id/pdf` | `invoice.view` |
+| GET / POST | `/invoices` | `invoice.view` / `invoice.create` — POST creates a draft; due date defaults to invoice date + customer payment terms. List filters `status` (incl. derived `overdue`), `customerId`, `from`, `to`, `search` (number or customer), `sort` *(Sprint 4)* |
+| GET / PATCH | `/invoices/:id` | `invoice.view` / `invoice.update` — PATCH draft only, needs `If-Match` *(Sprint 4)* |
+| DELETE | `/invoices/:id` | `invoice.update` (draft only) *(Sprint 4)* |
+| POST | `/invoices/calculate` | `invoice.create` — preview totals *(Sprint 4)* |
+| POST | `/invoices/:id/issue` 🔒 | `invoice.issue` — needs a verified email (`403 EMAIL_NOT_VERIFIED`) *(Sprint 4)* |
+| POST | `/invoices/:id/cancel` 🔒 | `invoice.cancel` — body `{ reason }`; only with nothing paid or credited *(Sprint 4)* |
+| GET | `/invoices/:id/pdf` | `invoice.view` — returns signed URL — follow-up PR |
+| POST | `/invoices/:id/credit-notes` | `credit_note.create` (draft) — follow-up PR |
+| GET / PATCH | `/credit-notes/:id` | `invoice.view` / `credit_note.create` — follow-up PR |
+| POST | `/credit-notes/:id/issue` 🔒 · `/void` 🔒 | `credit_note.issue` / `credit_note.void` — follow-up PR |
+| GET | `/credit-notes/:id/pdf` | `invoice.view` — follow-up PR |
 
-**`POST /invoices/:id/issue` – sequence**
-1. Tenant + permission + subscription guards. 2. Lock invoice; require `status = draft`, matching `If-Match`. 3. Validate customer active, ≥1 line, quantities > 0. 4. Recalculate lines and totals server-side using rates effective on `invoiceDate`. 5. Validate tax codes allowed for tenant VAT status. 6. Allocate number. 7. Write snapshots, set `issued`, `issued_at`. 8. Write `tax_transaction_lines`. 9. Audit `invoice.issued` + domain event. 10. Commit. Response: full invoice.
+**`POST /invoices/:id/issue` – sequence (as built)**
+1. Tenant, permission and idempotency checks; verified email required.
+2. Lock the invoice row (`FOR UPDATE`); require `status = draft`.
+3. Check the customer is active.
+4. Recalculate lines and totals on the server, with the rates in force on `invoiceDate` and the VAT-registration rules.
+5. Allocate the number from `document_sequences`.
+6. Replace the lines with the fresh snapshot; write output `tax_transaction_lines`.
+7. Set `issued`, the snapshots, `issued_at` and `is_tax_invoice`. A database trigger checks the totals equal the lines.
+8. Write the audit log.
+9. Commit. Response: the full invoice.
+
+*Subscription checks arrive in Sprint 9.*
 
 ### 8.7 Receipts
 | Method | Path | Permission |

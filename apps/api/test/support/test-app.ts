@@ -31,6 +31,21 @@ export async function migrateTestDb(pool: Pool): Promise<void> {
 export async function resetTestDb(pool: Pool): Promise<void> {
   await pool.query(`
     DELETE FROM audit_logs;
+    DELETE FROM tax_transaction_lines;
+    -- Issued documents are locked by triggers (0009); only the table owner can lift them.
+    ALTER TABLE quotations DISABLE TRIGGER USER;
+    ALTER TABLE quotation_items DISABLE TRIGGER USER;
+    ALTER TABLE invoices DISABLE TRIGGER USER;
+    ALTER TABLE invoice_items DISABLE TRIGGER USER;
+    UPDATE quotations SET converted_invoice_id = NULL, status = 'draft' WHERE converted_invoice_id IS NOT NULL;
+    DELETE FROM quotation_items;
+    DELETE FROM invoice_items;
+    DELETE FROM invoices;
+    DELETE FROM quotations;
+    ALTER TABLE quotations ENABLE TRIGGER USER;
+    ALTER TABLE quotation_items ENABLE TRIGGER USER;
+    ALTER TABLE invoices ENABLE TRIGGER USER;
+    ALTER TABLE invoice_items ENABLE TRIGGER USER;
     DELETE FROM items;
     DELETE FROM customers;
     DELETE FROM suppliers;

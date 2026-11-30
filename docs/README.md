@@ -15,7 +15,7 @@ Invoiceflow is a multi-tenant accounting and invoicing app for small businesses,
 
 | Document | Purpose | Needed by |
 |---|---|---|
-| ACCOUNTING_RULES.md | Full calculation and rounding rules, P&L treatment | Sprint 4 |
+| [ACCOUNTING_RULES.md](ACCOUNTING_RULES.md) | Full calculation and rounding rules, P&L treatment | Draft started (Sprint 4); rounding pending adviser |
 | [TAX_RULES_UAE.md](TAX_RULES_UAE.md) | UAE VAT codes, invoice requirements, adviser sign-off | Draft started (Sprint 2); signed off in Sprint 10 |
 | SECURITY.md | Threat model, access controls, incident response | Sprint 1 |
 | TEST_PLAN.md | QA strategy, traceability matrix, UAT scripts | Sprint 4 |

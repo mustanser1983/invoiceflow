@@ -170,7 +170,9 @@ export class RequestContextInterceptor implements NestInterceptor {
       id: row.id,
       email: row.email,
       fullName: row.fullName,
-      emailVerified: emailVerified || row.emailVerifiedAt !== null,
+      // The provider's current token is the source of truth: a verified address that the user
+      // later changes becomes unverified there, and our stored timestamp must not override it.
+      emailVerified,
     };
   }
 

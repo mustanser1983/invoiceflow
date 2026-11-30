@@ -39,6 +39,12 @@ const PG_ERRORS: Record<string, { status: number; code: string; message: string 
     message: 'Please check the submitted information',
   },
   '42501': { status: 404, code: 'NOT_FOUND', message: 'Not found' },
+  // Raised by the document guards in 0009 (e.g. editing an issued invoice).
+  '55000': {
+    status: 409,
+    code: 'INVALID_STATE_TRANSITION',
+    message: 'This document can no longer be changed',
+  },
 };
 
 /** Converts all errors to the standard error envelope. Never leaks internal error details. */
