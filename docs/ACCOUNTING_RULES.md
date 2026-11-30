@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Draft.** Rounding and VAT treatment must be confirmed by an accountant and a UAE tax adviser before production (PRD D-11, VAT-009; Sprint 10 tasks S10-2, S10-9). |
+| **Status** | **Draft.** Rounding approved (D-11, 2026-11-30). The remaining VAT treatment must be confirmed by an accountant and a UAE tax adviser before production (VAT-009; Sprint 10 tasks S10-2, S10-9). |
 | **Version** | 0.1 (Sprint 4) |
 | **Code** | `apps/api/src/modules/calc/vat-calculator.ts` (pure, 100% branch coverage) |
 | **Related** | [TAX_RULES_UAE.md](TAX_RULES_UAE.md) · [SPRINT_BACKLOG.md](SPRINT_BACKLOG.md) §4 (financial test pack) |
@@ -53,11 +53,11 @@ total          = Σ line totals
 
 The database checks, when an invoice is issued, that its total and VAT equal the sums of its lines (integrity rule 9).
 
-## 5. Rounding — **to be confirmed (D-11)**
+## 5. Rounding — **approved (D-11, 2026-11-30)**
 
-- **Current rule:** round half-up to 2 decimals at line level; document VAT is the sum of rounded line VAT.
+- **Rule:** round half-up to 2 decimals at line level; document VAT is the sum of rounded line VAT. Confirmed acceptable from a VAT perspective by the product owner on 2026-11-30.
 - **Consequence:** document VAT can differ by a few fils from rounding the total. Example: a 10.00 discount over three 100.00 lines leaves 96.67 taxable on each, and VAT is 4.83 × 3 = **14.49**. Rounding 290.00 × 5% would give **14.50**.
-- **Question for the adviser:** is line-level rounding acceptable for UAE tax invoices, or should VAT be computed on the invoice total per rate?
+- Changing to invoice-total rounding later would be a change request (PRD §8): it changes VAT on existing documents' recalculation and needs a migration plan for drafts.
 
 ## 6. Document lifecycle
 

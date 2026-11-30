@@ -4,7 +4,7 @@ import type { TaxTreatment } from '../../infrastructure/db/schema/index.js';
 /**
  * Document and VAT calculation (ARCHITECTURE_AND_API.md §5, ACCOUNTING_RULES.md).
  *
- * ASSUMPTION PENDING TAX-ADVISER CONFIRMATION (PRD D-11): VAT is calculated per line, rounded
+ * Rounding (PRD D-11, approved 2026-11-30): VAT is calculated per line, rounded
  * half-up to 2 decimals; document VAT is the sum of line VAT.
  *
  * Pure functions: no database, no clock. All money in and out is a decimal string; JS numbers

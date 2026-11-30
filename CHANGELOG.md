@@ -33,7 +33,7 @@ All notable changes to Invoiceflow are recorded here. Format follows [Keep a Cha
   - Paginated list responses (`meta`), shared document-number allocator (`allocateNumber`) and code generation that skips hand-typed codes.
 
 - Sprint 4 — quotations and invoices (S4-1 – S4-7, S4-11 API, backend; PDFs, sharing and credit notes follow):
-  - VAT calculation engine (`decimal.js`, line-level half-up rounding — pending adviser confirmation, D-11), with test pack A1–A9 and 100% branch coverage.
+  - VAT calculation engine (`decimal.js`, line-level half-up rounding to 2 decimals — approved 2026-11-30, D-11), with test pack A1–A9 and 100% branch coverage.
   - Migrations `0008`–`0009`: `quotations`, `quotation_items`, `invoices` (generated `balance_due`), `invoice_items`, append-only `tax_transaction_lines`; tenant-consistent composite FKs; RLS; triggers that lock sent quotations and issued invoices, block deleting them, and check totals equal lines at issue.
   - Endpoints: `/quotations` (drafts, calculate, send, accept, reject, convert) and `/invoices` (drafts, calculate, issue, cancel); derived `overdue` and `expired` statuses; draft edits need `If-Match`.
   - `Idempotency-Key` support for posting endpoints (issue, cancel, convert): retries replay the first response.

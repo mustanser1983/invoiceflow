@@ -89,7 +89,7 @@ describe('VAT calculator — rules', () => {
     const shares = r.lines.map((l) => l.documentDiscountShare);
     expect(shares.reduce((a, s) => a + Math.round(Number(s) * 100), 0)).toBe(1000);
     // Line-level rounding (D-11): 96.67 × 5% = 4.8335 → 4.83 on each line, so VAT is 14.49,
-    // not the 14.50 that rounding the document total would give. Pending adviser confirmation.
+    // not the 14.50 that rounding the document total would give. Approved rule (D-11).
     expect(r).toMatchObject({
       discountAmount: '10.00',
       taxableTotal: '290.00',

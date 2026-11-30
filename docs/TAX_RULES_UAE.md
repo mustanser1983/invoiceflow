@@ -45,7 +45,7 @@
 
 ## 4. To be defined with the adviser (before Sprint 4)
 
-- Rounding: the current proposal is line-level VAT rounded half-up to 2 decimals, with document VAT = sum of line VAT (PRD D-11).
+- ~~Rounding~~ — decided: line-level VAT rounded half-up to 2 decimals, document VAT = sum of line VAT (PRD D-11, approved 2026-11-30; ACCOUNTING_RULES.md §5).
 - Tax invoice content and layout for VAT-registered businesses: title, seller and buyer TRN, per-line rate and amount, totals in AED.
 - When a simplified tax invoice is allowed.
 - Credit note VAT treatment, and which period it reduces output VAT in.
