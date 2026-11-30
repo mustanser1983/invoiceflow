@@ -32,9 +32,17 @@ All notable changes to Invoiceflow are recorded here. Format follows [Keep a Cha
   - Endpoints: `/customers` and `/suppliers` (list, search, duplicates, get, create, update, deactivate), `/items`, `/expense-categories`.
   - Paginated list responses (`meta`), shared document-number allocator (`allocateNumber`) and code generation that skips hand-typed codes.
 
+- Sprint 4 — quotations and invoices (S4-1 – S4-7, S4-11 API, backend; PDFs, sharing and credit notes follow):
+  - VAT calculation engine (`decimal.js`, line-level half-up rounding to 2 decimals — approved 2026-11-30, D-11), with test pack A1–A9 and 100% branch coverage.
+  - Migrations `0008`–`0009`: `quotations`, `quotation_items`, `invoices` (generated `balance_due`), `invoice_items`, append-only `tax_transaction_lines`; tenant-consistent composite FKs; RLS; triggers that lock sent quotations and issued invoices, block deleting them, and check totals equal lines at issue.
+  - Endpoints: `/quotations` (drafts, calculate, send, accept, reject, convert) and `/invoices` (drafts, calculate, issue, cancel); derived `overdue` and `expired` statuses; draft edits need `If-Match`.
+  - `Idempotency-Key` support for posting endpoints (issue, cancel, convert): retries replay the first response.
+  - `docs/ACCOUNTING_RULES.md` draft.
+
 ### Changed
 - ADR-0001 – 0003 accepted (2026-11-27). CODEOWNERS points at @mustanser1983.
 - CI Postgres 16 → 18 (matches Neon); CI now runs integration tests against a throwaway database.
 - CI pins Flutter 3.47.9: Flutter 3.50 deprecates `package:flutter/material.dart` in favour of `package:material_ui`, which fails `flutter analyze`.
 - CI caches Gradle downloads for the mobile build after Maven Central rate-limited a run (HTTP 429).
+- Email verification now follows the provider's current token rather than our stored timestamp, so a changed, unverified address is treated as unverified.
 - RLS uses `ENABLE` plus `SET LOCAL ROLE invoiceflow_app` instead of `FORCE` (DATABASE_ERD.md §2.1).

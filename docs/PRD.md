@@ -412,7 +412,7 @@ These items were not fully specified in the baseline and are resolved here or fl
 | D-08 | Tax codes ownership | Baseline ERD showed `TENANTS → TAX_CODES` but table had no `tenant_id`. Resolved: global `tax_codes` + `tax_rates`; tenants select via `tenant_tax_settings` and may add tenant-specific codes (`tenant_id` nullable). | Resolved |
 | D-09 | Idempotency | Added `idempotency_keys` for all POST posting endpoints. | Added |
 | D-10 | Cheque payment method | Added "Cheque" (common in UAE). | Needs approval |
-| D-11 | Rounding | Line-level VAT rounding to 2 dp, half-up; document VAT = Σ line VAT. To be confirmed by tax adviser. | Needs approval |
+| D-11 | Rounding | Line-level VAT rounding to 2 dp, half-up; document VAT = Σ line VAT. Confirmed acceptable from a VAT perspective by the product owner on 2026-11-30. | Approved 2026-11-30 |
 | D-12 | Plan pricing and limits | Not specified. To be set by business owner before Sprint 9. | Open |
 
 ---
