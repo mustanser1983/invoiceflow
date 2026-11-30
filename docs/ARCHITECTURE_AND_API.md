@@ -270,6 +270,7 @@ Default mapping: Owner = all; Administrator = all except `subscription.manage`; 
 | 400 | `IDEMPOTENCY_KEY_REQUIRED` | 🔒 route called without a valid `Idempotency-Key` |
 | 428 | `VERSION_REQUIRED` | Draft PATCH without `If-Match: <version>` |
 | 409 | `QUOTATION_EXPIRED` | Accepting or rejecting a quotation past its expiry date |
+| 422 | `ALLOCATION_EXCEEDS_BALANCE` | Allocation larger than the invoice's balance or the receipt's unallocated amount |
 | 503 | `AUTH_NOT_CONFIGURED` | Firebase project or credentials not configured |
 | 503 | `DATABASE_NOT_CONFIGURED` | `DATABASE_URL` not set |
 | 422 | `ALLOCATION_EXCEEDS_BALANCE` | Allocation > receipt unallocated or invoice balance |
@@ -325,9 +326,10 @@ List endpoints take `page`, `pageSize` (≤ 100), `search` (case-insensitive; `%
 | GET / POST | `/customers` | `customer.view` / `customer.create` — code optional (auto `CUS-00001`, skipping hand-typed codes); payment terms default to the `sales.default_payment_terms_days` setting; search covers name, code, email, phone, TRN, contact *(Sprint 3)* |
 | GET / PATCH | `/customers/:id` | `customer.view` / `customer.update` — deactivate with `{ status: "inactive" }`; there is no delete *(Sprint 3)* |
 | GET | `/customers/duplicates?name&email&taxRegistrationNumber&excludeId` | `customer.view` — up to 10 possible duplicates with `matchedOn` (similar name via pg_trgm ≥ 0.6, same email, same TRN); a warning only *(Sprint 3)* |
-| POST | `/customers/:id/opening-balance` 🔒 | `customer.update` — moved to Sprint 4/5: it creates an opening-balance invoice, which needs the invoice tables |
-| GET | `/customers/:id/transactions` | `customer.view` — with the first documents (Sprint 4) |
-| GET | `/customers/:id/statement?from&to&format=json|pdf` | `customer.view` — Sprint 5 |
+| POST | `/customers/:id/opening-balance` 🔒 | `customer.update` — `{ amount, asOfDate, dueDate? }`; creates an issued `opening_balance` invoice numbered `OB-<customer code>`, no VAT, one per customer; positive balances only for now *(Sprint 5)* |
+| GET | `/customers/:id/outstanding?asOf` | `customer.view` — open invoices with `daysOverdue` and ageing bucket, ageing totals (current, 1–30, 31–60, 61–90, 90+), unallocated receipt credit, net `balance` *(Sprint 5)* |
+| GET | `/customers/:id/transactions` | `customer.view` — not built; the statement below covers the history |
+| GET | `/customers/:id/statement?from&to` | `customer.view` — opening balance, invoices (debit) and receipts (credit) with running balance, closing balance; cancelled invoices and void receipts are left out. PDF follows with document storage *(Sprint 5)* |
 | — | `/suppliers…` | identical set with `supplier.*`; codes `SUP-00001`; payment terms default to 30 days *(Sprint 3)* |
 | GET / POST | `/items` | `item.view` / `item.create` — code optional (auto `ITM-00001`); prices are decimal strings; `?itemType=product|service`; default tax code must be one the business can use *(Sprint 3)* |
 | GET / PATCH | `/items/:id` | `item.view` / `item.update` *(Sprint 3)* |
@@ -377,12 +379,12 @@ Line input (quotations and invoices): `{ itemId?, description?, quantity, unitPr
 ### 8.7 Receipts
 | Method | Path | Permission |
 |---|---|---|
-| GET | `/receipts` | `receipt.view` |
-| POST | `/receipts` 🔒 | `receipt.create` — body may include `allocations[]` |
-| GET | `/receipts/:id` | `receipt.view` |
-| POST | `/receipts/:id/allocate` 🔒 | `receipt.allocate` — allocate unallocated balance |
-| POST | `/receipts/:id/void` 🔒 | `receipt.void` — `{ reason }` |
-| GET | `/receipts/:id/pdf` | `receipt.view` |
+| GET | `/receipts` | `receipt.view` — filters `customerId`, `paymentMethod`, `status=posted\|void\|all`, `from`, `to`, `search` (number, reference, customer) *(Sprint 5)* |
+| POST | `/receipts` 🔒 | `receipt.create` — body may include `allocations[]`; what isn't allocated stays as customer credit *(Sprint 5)* |
+| GET | `/receipts/:id` | `receipt.view` — with allocations (including reversed ones) *(Sprint 5)* |
+| POST | `/receipts/:id/allocate` 🔒 | `receipt.allocate` — allocate the unallocated balance *(Sprint 5)* |
+| POST | `/receipts/:id/void` 🔒 | `receipt.void` — `{ reason }`; reverses allocations and posts a bank reversal *(Sprint 5)* |
+| GET | `/receipts/:id/pdf` | `receipt.view` — follows with document storage |
 
 **`POST /receipts` – request**
 ```json
@@ -392,7 +394,19 @@ Line input (quotations and invoices): `{ itemId?, description?, quantity, unitPr
   "allocations": [ { "invoiceId": "…", "amount": "600.00" } ]
 }
 ```
-Sequence: validate customer and account → lock target invoices `FOR UPDATE` (ordered by id to avoid deadlocks) → check each allocation ≤ invoice balance and Σ ≤ amount → insert receipt with number → insert allocations → update invoice `amount_paid` + status → insert `bank_transactions` (+1) → audit → commit.
+**Rules (as built)**
+- Amounts have at most 2 decimals and must be greater than zero.
+- `paymentMethod: cash` must go to a cash account, and every other method to a bank account.
+- Each allocation must be one of this customer's issued or partially paid invoices, and must be ≤ that invoice's balance. The total must be ≤ the receipt's unallocated amount. Breaking either limit gives `422 ALLOCATION_EXCEEDS_BALANCE`.
+
+**Sequence**
+1. Validate the customer and the account.
+2. Take the receipt number and insert the receipt.
+3. Insert the bank transaction (+1).
+4. Lock the target invoices `FOR UPDATE`, in id order so concurrent receipts can't deadlock.
+5. Check the limits, then insert the allocations.
+6. Update each invoice's `amount_paid` and status (issued → partially_paid → paid).
+7. Write the audit log, then commit.
 
 ### 8.8 Purchases, supplier payments, expenses
 | Method | Path | Permission |
@@ -410,8 +424,8 @@ Sequence: validate customer and account → lock target invoices `FOR UPDATE` (o
 ### 8.9 Banking
 | Method | Path | Permission |
 |---|---|---|
-| GET / POST | `/bank-accounts` | `bank.view` / `bank.manage` (`accountType: bank\|cash`) |
-| GET / PATCH | `/bank-accounts/:id` | includes computed `balance` |
+| GET / POST | `/bank-accounts` | `bank.view` / `bank.manage` (`accountType: bank\|cash`); only the last 4 digits of an account number or IBAN are accepted; every business starts with a Cash account *(Sprint 5)* |
+| GET / PATCH | `/bank-accounts/:id` | includes computed `balance`; the opening balance is fixed once the account has transactions *(Sprint 5)* |
 | GET | `/bank-accounts/:id/transactions?from&to` | running balance |
 | GET | `/bank-accounts/:id/statement?from&to&format=pdf\|xlsx` | `report.export` |
 | GET | `/bank-transactions` | `bank.view` |

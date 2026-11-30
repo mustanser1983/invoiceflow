@@ -32,6 +32,11 @@ export async function resetTestDb(pool: Pool): Promise<void> {
   await pool.query(`
     DELETE FROM audit_logs;
     DELETE FROM tax_transaction_lines;
+    DELETE FROM bank_transactions;
+    DELETE FROM receipt_allocations;
+    ALTER TABLE receipts DISABLE TRIGGER USER;
+    DELETE FROM receipts;
+    ALTER TABLE receipts ENABLE TRIGGER USER;
     -- Issued documents are locked by triggers (0009); only the table owner can lift them.
     ALTER TABLE quotations DISABLE TRIGGER USER;
     ALTER TABLE quotation_items DISABLE TRIGGER USER;
@@ -47,6 +52,7 @@ export async function resetTestDb(pool: Pool): Promise<void> {
     ALTER TABLE invoices ENABLE TRIGGER USER;
     ALTER TABLE invoice_items ENABLE TRIGGER USER;
     DELETE FROM items;
+    DELETE FROM bank_accounts;
     DELETE FROM customers;
     DELETE FROM suppliers;
     DELETE FROM expense_categories;
