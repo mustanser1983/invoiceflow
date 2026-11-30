@@ -71,6 +71,39 @@ The database checks, when an invoice is issued, that its total and VAT equal the
 | Cancel | Only with nothing paid or credited, and with a reason. The number is kept. Output VAT is reversed by negative rows; VAT rows are never edited or deleted. |
 | Overdue | Derived, not stored: issued or partially paid, past the due date, with a balance left. |
 
-## 7. Management profit (Sprint 8)
+## 7. Management profit and reports (Sprint 8)
 
-To be written with the reporting module: income from issued invoices net of VAT, less credit notes; costs from posted bills and expenses net of recoverable VAT, with non-recoverable VAT counted as cost (RPT-011, S8-7).
+**Management P&L (RPT-011).** This is an estimate from recorded documents, not a statutory accrual P&L (PRD §3.12).
+
+- **Income:** issued invoices (issued, partially paid or paid; not cancelled; not opening balances), net of VAT, by invoice date. Credit notes will reduce income when they exist.
+- **Costs:**
+  - posted bill lines (not opening balances, not void) by bill date;
+  - posted expenses by expense date.
+  - Each is taken net of VAT, plus any VAT that can't be reclaimed: non-recoverable codes, or any VAT for a business that isn't registered.
+- **Grouping:** costs are grouped by expense category and its type: cost of sales, operating or other. Bill lines without a category count as "Purchases (uncategorised)" under cost of sales.
+- **Gross profit** = income − cost of sales.
+- **Net profit** = gross profit − operating − other.
+
+**Reports in general**
+- Reports read posted documents only.
+- VAT figures come only from `tax_transaction_lines`. A cancelled or void document adds negative rows dated like the original, so it nets to zero in the same period.
+- Outstanding balances use current settlement (all allocations made so far); `asOf` sets which documents count and how overdue they are.
+
+**Test pack B check.** February 2026 gives:
+
+| Figure | Result |
+|---|---|
+| Sales | 1,000 |
+| Output VAT | 50 |
+| Collections | 600 |
+| Receivables | 450 |
+| Purchases | 200 |
+| Input VAT | 10 |
+| Net VAT | 40 |
+| Expenses | 100 |
+| Payables | 210 |
+| Bank | opening + 600 |
+| Cash | −100 |
+| Profit | 700 |
+
+All of these are asserted in `apps/api/test/reports.int-spec.ts`.

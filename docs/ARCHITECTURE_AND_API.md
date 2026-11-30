@@ -445,33 +445,41 @@ Line input (quotations and invoices): `{ itemId?, description?, quantity, unitPr
 | GET / PATCH | `/tax/settings` | `tax.view` / `tax.settings.update` — registering needs a 15-digit TRN; switching registration resets default codes (registered: SR/SR; not registered: OS/SR-NR) unless given; unregistered businesses can only default sales to an out-of-scope code *(Sprint 2)* |
 | GET | `/tax/codes` | `tax.view` — country defaults + tenant codes with the rate in force today *(Sprint 2)* |
 | POST | `/tax/codes` | `tax.settings.update` — tenant-specific code with its first rate *(Sprint 2)* |
-| GET | `/tax/periods` | list of configured VAT periods |
+| GET | `/tax/periods?count` | `tax.view` — the business's VAT periods, most recent first, aligned to the reporting frequency and start month *(Sprint 8)* |
 | GET | `/tax/summary?periodStart&periodEnd` | `report.tax` |
 | GET | `/tax/transactions?from&to&taxCode&direction` | `report.tax` |
 
 ### 8.11 Reports
-All accept `from`, `to`, `search`, `sort`, `page`, `pageSize`, `format=json|pdf|xlsx`. PDF/XLSX > 5,000 rows run async: response `202 { jobId }`, poll `GET /exports/:jobId`.
+All reports run in the request transaction as the RLS-restricted role and read **posted documents only**: drafts, cancelled invoices, void documents and opening balances are left out (DSH-003). Date-range reports take `from` and `to` (default: the current calendar month in the business's timezone). Detail reports also take `page` and `pageSize` (≤ 200).
 
-| Path | Permission |
-|---|---|
-| `/reports/dashboard?period=today\|week\|month\|quarter\|year\|custom` | any `*.view` |
-| `/reports/sales` · `/reports/quotations` · `/reports/collections` · `/reports/receivables` | `report.sales` |
-| `/reports/purchases` · `/reports/expenses` · `/reports/payables` | `report.purchases` |
-| `/reports/bank` · `/reports/cash` | `report.banking` |
-| `/reports/profit-loss` | `report.profit_loss` |
-| `/reports/vat-summary` | `report.tax` |
-| `/reports/customer-statement` · `/reports/supplier-statement` | `customer.view` / `supplier.view` |
+Every report returns `{ title, from, to | asOf, columns[], rows[], totals, pagination? }` plus report-specific fields. Add **`format=xlsx`** to download the same rows and totals as an Excel file, so exported figures equal on-screen ones (RPT-101). Exports return up to 50,000 rows and need `report.export` as well as the report's permission. **PDF export** comes with document storage. *(Sprint 8)*
 
-**Dashboard response**
+| Path | Permission | Notes |
+|---|---|---|
+| `/reports/dashboard?period=today|week|month|quarter|year|custom&from&to` | `tenant.view` | Headline figures; outstanding and bank/cash balances as at the period end; `links` to the report behind each figure (DSH-004) |
+| `/reports/sales` | `report.sales` | Issued invoices: net, VAT, total, paid, balance; `customerId`, `search`, `sort` |
+| `/reports/quotations` | `report.sales` | `customerId`, `status` (expired is derived) |
+| `/reports/collections` | `report.sales` | Posted receipts; `customerId`, `paymentMethod` |
+| `/reports/receivables?asOf` | `report.sales` | Per customer: not yet due, 1–30, 31–60, 61–90, 90+, total, unapplied receipts, net |
+| `/reports/purchases` | `report.purchases` | Posted bills: net, VAT, recoverable VAT, total, balance; `supplierId`, `categoryId`, `search` |
+| `/reports/expenses` | `report.purchases` | Posted expenses with a `byCategory` summary; `categoryId` |
+| `/reports/payables?asOf` | `report.purchases` | Per supplier ageing, like receivables |
+| `/reports/bank` · `/reports/cash` | `report.banking` | Per account: opening, money in, money out, closing |
+| `/reports/vat-summary` | `report.tax` | Output and input VAT by treatment (standard, zero-rated, exempt, out of scope, reverse charge), recoverable and non-recoverable input VAT, `netVatPayable` (negative = refundable); rows by tax code |
+| `/reports/vat-transactions` | `report.tax` | Every posted VAT row with its document reference; `direction`, `taxCodeId` |
+| `/reports/profit-loss` | `report.profit_loss` | Management estimate (ACCOUNTING_RULES.md §7): income, cost of sales, gross profit, operating and other expenses by category, net profit |
+| `/customers/:id/statement` · `/suppliers/:id/statement` | `customer.view` / `supplier.view` | See §8.4 and §8.8 |
+
+**Dashboard response (test pack B, February 2026)**
 ```json
 {
-  "period": { "from": "2026-11-01", "to": "2026-11-30" },
-  "currency": "AED",
+  "period": "custom", "from": "2026-02-01", "to": "2026-02-28", "currency": "AED",
   "sales": "1000.00", "collections": "600.00", "receivablesOutstanding": "450.00",
   "purchases": "200.00", "expenses": "100.00", "payablesOutstanding": "210.00",
-  "cashBalance": "…", "bankBalance": "…",
+  "cashBalance": "-100.00", "bankBalance": "10600.00",
+  "outputVat": "50.00", "inputVat": "10.00", "netVatPayable": "40.00",
   "estimatedProfit": "700.00",
-  "outputVat": "50.00", "inputVat": "10.00"
+  "links": { "sales": "/reports/sales?from=2026-02-01&to=2026-02-28", "…": "…" }
 }
 ```
 
