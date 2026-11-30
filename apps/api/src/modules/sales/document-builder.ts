@@ -64,9 +64,18 @@ export interface LineRow {
   lineTotal: string;
 }
 
+/** Per-line purchase facts, parallel to `lines` (VAT-002). */
+export interface LineTaxMeta {
+  isRecoverable: boolean;
+  selfAssessedTax: string;
+}
+
+export type DocumentKind = 'sales' | 'purchases';
+
 export interface BuiltDocument {
   calc: CalcResult;
   lines: LineRow[];
+  meta: LineTaxMeta[];
   pricesIncludeTax: boolean;
   documentDiscount: string;
 }
@@ -79,6 +88,7 @@ export interface TenantSalesContext {
   isVatRegistered: boolean;
   taxRegistrationNumber: string | null;
   defaultSalesTaxCodeId: string | null;
+  defaultPurchaseTaxCodeId: string | null;
   pricesIncludeTax: boolean;
   settings: Record<string, unknown>;
 }
@@ -103,6 +113,7 @@ export async function loadTenantSalesContext(
       isVatRegistered: tenantTaxSettings.isVatRegistered,
       taxRegistrationNumber: tenantTaxSettings.taxRegistrationNumber,
       defaultSalesTaxCodeId: tenantTaxSettings.defaultSalesTaxCodeId,
+      defaultPurchaseTaxCodeId: tenantTaxSettings.defaultPurchaseTaxCodeId,
       pricesIncludeTax: tenantTaxSettings.pricesIncludeTax,
     })
     .from(tenants)
@@ -137,6 +148,10 @@ export function assertActiveCustomer(customer: { status: string }): void {
  * Turns line input into stored line rows and totals (INV-002): fills blanks from the item and
  * tenant defaults, looks up the rate in force on `documentDate`, enforces VAT-registration
  * rules, then runs the calculator. The client's own totals are never used.
+ *
+ * For purchases: prices default to the item's purchase cost, the tenant's purchase tax code is
+ * the fallback, sales-only codes are refused, and any code may be used whether or not the
+ * business is registered (it just can't reclaim the VAT).
  */
 export async function buildDocument(
   tx: Tx,
@@ -144,7 +159,9 @@ export async function buildDocument(
   tenant: TenantSalesContext,
   documentDate: string,
   input: { lines: LineInput[]; documentDiscount?: string; pricesIncludeTax?: boolean },
+  kind: DocumentKind = 'sales',
 ): Promise<BuiltDocument> {
+  const purchase = kind === 'purchases';
   const itemIds = [...new Set(input.lines.flatMap((l) => (l.itemId ? [l.itemId] : [])))];
   const itemRows =
     itemIds.length === 0
@@ -160,9 +177,13 @@ export async function buildDocument(
     if (line.itemId && !item) throw fieldError(`lines.${i}.itemId`, 'Product or service not found');
     const description = line.description ?? item?.name;
     if (!description) throw fieldError(`lines.${i}.description`, 'Enter a description');
-    const unitPrice = line.unitPrice ?? item?.sellingPrice;
+    const unitPrice =
+      line.unitPrice ?? (purchase ? item?.purchaseCost : item?.sellingPrice) ?? undefined;
     if (unitPrice === undefined) throw fieldError(`lines.${i}.unitPrice`, 'Enter a price');
-    const taxCodeId = line.taxCodeId ?? item?.defaultTaxCodeId ?? tenant.defaultSalesTaxCodeId;
+    const taxCodeId =
+      line.taxCodeId ??
+      item?.defaultTaxCodeId ??
+      (purchase ? tenant.defaultPurchaseTaxCodeId : tenant.defaultSalesTaxCodeId);
     if (!taxCodeId) throw fieldError(`lines.${i}.taxCodeId`, 'Choose a tax code');
     return { line, item, description, unitPrice, taxCodeId };
   });
@@ -175,6 +196,7 @@ export async function buildDocument(
       treatment: taxCodes.taxTreatment,
       direction: taxCodes.direction,
       active: taxCodes.active,
+      isRecoverable: taxCodes.isRecoverable,
       rate: taxRates.rate,
     })
     .from(taxCodes)
@@ -193,10 +215,12 @@ export async function buildDocument(
     const code = codeById.get(r.taxCodeId);
     const field = `lines.${i}.taxCodeId`;
     if (!code || !code.active) throw fieldError(field, 'Choose one of your tax codes');
-    if (code.direction === 'purchases')
+    if (!purchase && code.direction === 'purchases')
       throw fieldError(field, `${code.code} is for purchases only`);
+    if (purchase && code.direction === 'sales')
+      throw fieldError(field, `${code.code} is for sales only`);
     // VAT-005: a business that isn't VAT registered can't charge VAT.
-    if (!tenant.isVatRegistered && code.treatment !== 'out_of_scope') {
+    if (!purchase && !tenant.isVatRegistered && code.treatment !== 'out_of_scope') {
       throw fieldError(
         field,
         'Your business is not VAT registered, so sales must be out of scope for VAT',
@@ -248,9 +272,16 @@ export async function buildDocument(
     };
   });
 
+  const meta: LineTaxMeta[] = resolved.map((r, i) => ({
+    // Only a VAT-registered business can reclaim input VAT.
+    isRecoverable: tenant.isVatRegistered && codeById.get(r.taxCodeId)!.isRecoverable,
+    selfAssessedTax: calc.lines[i]!.selfAssessedTax,
+  }));
+
   return {
     calc,
     lines,
+    meta,
     pricesIncludeTax,
     documentDiscount: input.documentDiscount ?? '0',
   };
