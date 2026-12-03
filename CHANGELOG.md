@@ -51,6 +51,11 @@ All notable changes to Invoiceflow are recorded here. Format follows [Keep a Cha
   - Migrations `0014`–`0015`: `account_transfers` with RLS and a guard (posted transfers can only be voided, never edited or deleted).
   - Endpoints: `POST /bank-transactions` (deposits, withdrawals), `POST /bank-transactions/:id/reverse`, `GET /bank-transactions`, `/bank-transfers` (create, list, void), `GET /bank-accounts/:id/transactions` (running balance correct across pages).
   - Reversals are opposite entries linked to the original, allowed once; deactivating an account with money in it needs confirmation.
+- Sprint 8 — VAT and reporting (S8-1 – S8-9, backend; PDF export follows with document storage; S8-10 performance test not run yet):
+  - Reports: dashboard, sales, quotations, collections, receivables and payables ageing, purchases, expenses (with category summary), bank, cash, VAT summary, VAT transactions, management P&L; `GET /tax/periods`.
+  - Excel export (`format=xlsx`, needs `report.export`) from the same rows and totals as the JSON.
+  - Financial test pack B verified end to end through every report and the dashboard.
+  - No migrations.
 
 ### Changed
 - ADR-0001 – 0003 accepted (2026-11-27). CODEOWNERS points at @mustanser1983.
