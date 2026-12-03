@@ -57,6 +57,13 @@ All notable changes to Invoiceflow are recorded here. Format follows [Keep a Cha
   - Financial test pack B verified end to end through every report and the dashboard.
   - No migrations.
 
+- Sprint 9 — subscriptions and Super Admin (S9-1 – S9-9, backend; admin portal screens follow):
+  - Migrations `0016`–`0017`: `platform_admins`, `subscription_plans`, `plan_features`, `subscriptions`, `subscription_payments`, `subscription_requests`; RLS; the `invoiceflow_admin` database role with narrow cross-tenant policies; placeholder plans (D-12); trials for existing businesses.
+  - Every new business starts a 14-day trial; effective status (trial → past due → suspended) is worked out from today's date on every request.
+  - Suspended businesses can read and export but not change anything (`402 SUBSCRIPTION_INACTIVE`); plan limits on users and invoices per month (`402 PLAN_LIMIT_REACHED`).
+  - Tenant endpoints `/subscription`, `/subscription/plans`, `/subscription/change-request`.
+  - Super Admin API under `/api/v1/admin`: separate sign-in project, MFA required, platform-admin list; dashboard, businesses (viewing needs a reason, audited), suspension, subscriptions, manual payments, plans and limits, requests, audit log, lifecycle job, admin users.
+
 ### Changed
 - ADR-0001 – 0003 accepted (2026-11-27). CODEOWNERS points at @mustanser1983.
 - CI Postgres 16 → 18 (matches Neon); CI now runs integration tests against a throwaway database.

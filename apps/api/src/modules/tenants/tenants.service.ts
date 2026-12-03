@@ -22,6 +22,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { listMemberships, type MembershipView } from '../access/memberships.js';
 import { todayIn } from '../sales/dates.js';
 import { createDefaultTaxSettings } from '../tax/tax.service.js';
+import { createTrial } from '../subscriptions/subscriptions.js';
 import {
   DEFAULT_EXPENSE_CATEGORIES,
   DEFAULT_SEQUENCES,
@@ -108,6 +109,7 @@ export class TenantsService {
       .insert(documentSequences)
       .values(DEFAULT_SEQUENCES.map((s) => ({ tenantId: id, ...s, nextNumber: 1, padding: 5 })));
     await createDefaultTaxSettings(tx, id, tenant.countryCode);
+    await createTrial(tx, id, todayIn(tenant.timezone));
     await tx
       .insert(expenseCategories)
       .values(DEFAULT_EXPENSE_CATEGORIES.map((c) => ({ tenantId: id, ...c, isSystem: true })));

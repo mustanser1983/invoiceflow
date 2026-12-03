@@ -20,6 +20,10 @@ import { ctx, currentTenant, currentUser } from '../../common/context/request-co
 import { isCheckViolation } from '../../common/pg-errors.js';
 import { authSubject } from '../../infrastructure/auth/auth-provider.js';
 import { AuditService } from '../audit/audit.service.js';
+import { loadTenantSalesContext } from '../sales/document-builder.js';
+import { todayIn } from '../sales/dates.js';
+import { assertWithinLimit } from '../subscriptions/subscriptions.js';
+import { usage } from '../subscriptions/subscriptions.service.js';
 import { listMemberships, type MembershipView } from '../access/memberships.js';
 import type { AcceptInvitationInput, InviteUserInput, UpdateMemberInput } from './users.dto.js';
 
@@ -125,6 +129,31 @@ export class UsersService {
         message: 'This person already has access to the business',
       });
     }
+
+    // S9-7: active members plus other pending invitations count towards the plan's user limit.
+    const { timezone } = await loadTenantSalesContext(tx, tenant.id);
+    const today = todayIn(timezone);
+    const used = await usage(tx, tenant.id, today, timezone);
+    const [samePending] = await tx
+      .select({ id: userInvitations.id })
+      .from(userInvitations)
+      .where(
+        and(
+          eq(userInvitations.tenantId, tenant.id),
+          eq(userInvitations.email, input.email),
+          isNull(userInvitations.acceptedAt),
+          sql`${userInvitations.expiresAt} > now()`,
+        ),
+      )
+      .limit(1);
+    await assertWithinLimit(
+      tx,
+      tenant.id,
+      today,
+      'max_users',
+      used.users + used.pendingInvitations - (samePending ? 1 : 0),
+      'users',
+    );
 
     // Re-inviting replaces the previous pending invitation (and its token).
     await tx

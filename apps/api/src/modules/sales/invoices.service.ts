@@ -20,6 +20,8 @@ import { ctx, currentTenant, currentUser } from '../../common/context/request-co
 import { likePattern, Paginated } from '../../common/pagination.js';
 import { AuditService } from '../audit/audit.service.js';
 import { allocateNumber } from '../numbering/numbering.js';
+import { assertWithinLimit } from '../subscriptions/subscriptions.js';
+import { usage } from '../subscriptions/subscriptions.service.js';
 import { addDays, todayIn } from './dates.js';
 import {
   assertActiveCustomer,
@@ -311,6 +313,17 @@ export class InvoicesService {
     await tx
       .insert(invoiceItems)
       .values(built.lines.map((l, i) => ({ ...l, id: lineIds[i], invoiceId: id })));
+
+    // S9-7: invoices issued this month count towards the plan's limit.
+    const used = await usage(tx, tenantId, todayIn(tenant.timezone), tenant.timezone);
+    await assertWithinLimit(
+      tx,
+      tenantId,
+      todayIn(tenant.timezone),
+      'max_invoices_month',
+      used.invoicesThisMonth,
+      'invoices a month',
+    );
 
     const invoiceNumber = await allocateNumber(tx, tenantId, 'invoice');
     const customerSnapshot: PartySnapshot = {
