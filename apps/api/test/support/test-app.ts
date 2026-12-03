@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { Pool } from 'pg';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
-import { AUTH_PROVIDER } from '../../src/infrastructure/auth/auth-provider.js';
-import { FakeAuthProvider } from './fake-auth.provider.js';
+import { ADMIN_AUTH_PROVIDER, AUTH_PROVIDER } from '../../src/infrastructure/auth/auth-provider.js';
+import { FakeAdminAuthProvider, FakeAuthProvider } from './fake-auth.provider.js';
 
 /**
  * Integration tests need a disposable Postgres database (all data in it is deleted).
@@ -31,6 +31,12 @@ export async function migrateTestDb(pool: Pool): Promise<void> {
 export async function resetTestDb(pool: Pool): Promise<void> {
   await pool.query(`
     DELETE FROM audit_logs;
+    DELETE FROM subscription_payments;
+    DELETE FROM subscription_requests;
+    DELETE FROM subscriptions;
+    DELETE FROM platform_admins;
+    DELETE FROM plan_features WHERE plan_id IN (SELECT id FROM subscription_plans WHERE code NOT IN ('trial','starter','professional','enterprise'));
+    DELETE FROM subscription_plans WHERE code NOT IN ('trial','starter','professional','enterprise');
     DELETE FROM tax_transaction_lines;
     DELETE FROM bank_transactions;
     ALTER TABLE account_transfers DISABLE TRIGGER USER;
@@ -99,6 +105,8 @@ export async function createTestApp(): Promise<{
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(AUTH_PROVIDER)
     .useValue(auth)
+    .overrideProvider(ADMIN_AUTH_PROVIDER)
+    .useValue(new FakeAdminAuthProvider())
     .compile();
   const app = moduleRef.createNestApplication({ logger: ['error'] });
   configureApp(app);

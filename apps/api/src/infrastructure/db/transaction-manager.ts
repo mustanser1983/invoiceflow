@@ -21,6 +21,8 @@ export interface DbContext {
 
 /** The database role every API transaction runs as. RLS always applies to it. */
 export const APP_DB_ROLE = 'invoiceflow_app';
+/** The Super Admin API's role: cross-tenant only where a policy allows it (migration 0017). */
+export const ADMIN_DB_ROLE = 'invoiceflow_admin';
 
 /**
  * Runs work in a transaction that is restricted to the invoiceflow_app role and carries the
@@ -31,7 +33,11 @@ export const APP_DB_ROLE = 'invoiceflow_app';
 export class TransactionManager {
   constructor(private readonly dbService: DbService) {}
 
-  async run<T>(context: DbContext, work: (tx: Tx) => Promise<T>): Promise<T> {
+  async run<T>(
+    context: DbContext,
+    work: (tx: Tx) => Promise<T>,
+    role: 'app' | 'admin' = 'app',
+  ): Promise<T> {
     const db = this.dbService.db;
     if (!db) {
       throw new ServiceUnavailableException({
@@ -40,7 +46,7 @@ export class TransactionManager {
       });
     }
     return db.transaction(async (tx) => {
-      await tx.execute(sql.raw(`SET LOCAL ROLE ${APP_DB_ROLE}`));
+      await tx.execute(sql.raw(`SET LOCAL ROLE ${role === 'admin' ? ADMIN_DB_ROLE : APP_DB_ROLE}`));
       await setContext(tx, context);
       return work(tx);
     });

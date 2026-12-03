@@ -3,6 +3,8 @@ export interface Env {
   PORT: number;
   DATABASE_URL: string | undefined;
   FIREBASE_PROJECT_ID: string | undefined;
+  /** Separate Firebase project for Super Admins, with MFA enforced (ADR-0002). */
+  ADMIN_FIREBASE_PROJECT_ID: string | undefined;
 }
 
 const NODE_ENVS: ReadonlyArray<Env['NODE_ENV']> = ['development', 'test', 'staging', 'production'];
@@ -36,5 +38,6 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     PORT: port,
     DATABASE_URL: databaseUrl,
     FIREBASE_PROJECT_ID: firebaseProjectId,
+    ADMIN_FIREBASE_PROJECT_ID: source.ADMIN_FIREBASE_PROJECT_ID?.trim() || undefined,
   };
 }

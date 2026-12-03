@@ -18,6 +18,8 @@ import { SalesModule } from './modules/sales/sales.module.js';
 import { ReceiptsModule } from './modules/receipts/receipts.module.js';
 import { PurchasesModule } from './modules/purchases/purchases.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
+import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module.js';
+import { AdminModule } from './modules/admin/admin.module.js';
 
 @Module({
   imports: [
@@ -35,6 +37,8 @@ import { ReportsModule } from './modules/reports/reports.module.js';
     ReceiptsModule,
     PurchasesModule,
     ReportsModule,
+    SubscriptionsModule,
+    AdminModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: RateLimitGuard },

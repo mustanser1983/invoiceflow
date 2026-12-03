@@ -413,7 +413,7 @@ These items were not fully specified in the baseline and are resolved here or fl
 | D-09 | Idempotency | Added `idempotency_keys` for all POST posting endpoints. | Added |
 | D-10 | Cheque payment method | Added "Cheque" (common in UAE). | Needs approval |
 | D-11 | Rounding | Line-level VAT rounding to 2 dp, half-up; document VAT = Σ line VAT. Confirmed acceptable from a VAT perspective by the product owner on 2026-11-30. | Approved 2026-11-30 |
-| D-12 | Plan pricing and limits | Not specified. To be set by business owner before Sprint 9. | Open |
+| D-12 | Plan pricing and limits | Placeholders seeded in Sprint 9 (AED/month): Starter 49, Professional 99, Enterprise 249; annual ×10. Trial 14 days, 3 users, 20 invoices/month. Super Admins can change them in the admin API without a release. | Open: business owner to confirm |
 
 ---
 

@@ -23,9 +23,12 @@ import {
   TransactionManager,
   type Tx,
 } from '../../infrastructure/db/transaction-manager.js';
+import { todayIn } from '../../modules/sales/dates.js';
+import { assertCanWrite } from '../../modules/subscriptions/subscriptions.js';
 import type { AuthenticatedRequest } from './auth.guard.js';
 import {
   ALLOW_UNREGISTERED,
+  ALLOW_WHEN_SUSPENDED,
   IS_PUBLIC,
   REQUIRED_PERMISSIONS,
   TENANT_SCOPE,
@@ -94,6 +97,16 @@ export class RequestContextInterceptor implements NestInterceptor {
         if (tenantId) {
           if (!user) throw TENANT_DENIED();
           tenant = await this.resolveTenant(tx, tenantId, user.id);
+          // SUB-005: a suspended business can read and export, but not change anything.
+          const writes = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
+          const exempt = this.reflector.getAllAndOverride<boolean>(ALLOW_WHEN_SUSPENDED, targets);
+          if (writes && !exempt) {
+            const [tz] = await tx
+              .select({ timezone: tenants.timezone })
+              .from(tenants)
+              .where(eq(tenants.id, tenantId));
+            await assertCanWrite(tx, tenantId, todayIn(tz?.timezone ?? 'Asia/Dubai'));
+          }
           const missing = required.filter((code) => !tenant!.permissions.has(code));
           if (missing.length > 0) {
             throw new ForbiddenException({

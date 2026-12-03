@@ -272,6 +272,8 @@ Default mapping: Owner = all; Administrator = all except `subscription.manage`; 
 | 409 | `QUOTATION_EXPIRED` | Accepting or rejecting a quotation past its expiry date |
 | 422 | `ALLOCATION_EXCEEDS_BALANCE` | Allocation larger than the invoice's balance or the receipt's unallocated amount |
 | 409 | `ACCOUNT_HAS_BALANCE` | Deactivating a bank/cash account that still holds money, without confirmation |
+| 403 | `MFA_REQUIRED` | Super Admin signed in without a second factor |
+| 403 | `NOT_ADMIN` | Valid admin-project token, but not an active platform admin |
 | 503 | `AUTH_NOT_CONFIGURED` | Firebase project or credentials not configured |
 | 503 | `DATABASE_NOT_CONFIGURED` | `DATABASE_URL` not set |
 | 422 | `ALLOCATION_EXCEEDS_BALANCE` | Allocation > receipt unallocated or invoice balance |
@@ -493,30 +495,53 @@ Every report returns `{ title, from, to | asOf, columns[], rows[], totals, pagin
 | DELETE | `/documents/:id` | only if linked entity is still draft, or `document.delete` on posted (soft delete, audited) |
 
 ### 8.13 Subscription (tenant side)
+Every new business starts a 14-day **trial**. When a trial or paid period ends, the subscription is `past_due` for a grace period (default 7 days), then `suspended`. Status is worked out from today's date on every request, so enforcement doesn't depend on the nightly job.
+
+A **suspended or cancelled** business, or one suspended by a Super Admin, gets `402 SUBSCRIPTION_INACTIVE` on every write. Reads and exports still work, and routes marked `@AllowWhenSuspended()` still accept writes (SUB-005).
+
+**Plan limits** give `402 PLAN_LIMIT_REACHED`:
+- `max_users`, counting active members plus pending invitations, checked on invite;
+- `max_invoices_month`, counting invoices issued this calendar month, checked on issue.
+
 | Method | Path | Permission |
 |---|---|---|
-| GET | `/subscription` | `subscription.view` — plan, status, limits, usage |
-| GET | `/subscription/plans` | `subscription.view` |
-| POST | `/subscription/change-request` | `subscription.manage` — notifies admin (manual MVP flow) |
+| GET | `/subscription` | `subscription.view` — plan, effective status, trial/period/grace dates, limits, usage, recent payments, open requests *(Sprint 9)* |
+| GET | `/subscription/plans` | `subscription.view` — active paid plans with their limits *(Sprint 9)* |
+| POST | `/subscription/change-request` | `subscription.manage` — `{ planId, billingCycle, note? }`; allowed while suspended; a Super Admin handles it (manual MVP flow) *(Sprint 9)* |
 
 ### 8.14 Audit
 | GET | `/audit-logs?entityType&entityId&userId&from&to` | `audit.view` |
 |---|---|---|
 
-### 8.15 Super Admin (`/api/admin/v1`)
+### 8.15 Super Admin (`/api/v1/admin`)
+**Sign-in.** The admin API has its own pipeline, separate from the tenant one:
+- tokens come from a **separate Firebase project** (`ADMIN_FIREBASE_PROJECT_ID`), so tenant tokens give `401`, and admin tokens give `401` on the business API;
+- **MFA is required** (`403 MFA_REQUIRED`);
+- the caller must be an active row in `platform_admins` (`403 NOT_ADMIN`).
+
+**Database access.** Every request runs as the `invoiceflow_admin` database role. It can read businesses, users, memberships, subscriptions and invoice counts, and nothing else of a business's data.
+
+**Audit.** Every change, and every look at one business, is audited as `super_admin` (AUD-004).
+
+**First admin.** Bootstrap the first Super Admin with one SQL insert into `platform_admins` (`auth_provider = 'firebase-admin'`, `auth_provider_id` = their uid in the admin Firebase project). They can then add others through `POST /admins`.
+
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/dashboard` | tenants by status, MRR estimate, signups, active users |
-| GET / POST | `/tenants` | list/search; create (assisted onboarding) |
-| GET | `/tenants/:id` | requires `reason` query param → audited |
-| PATCH | `/tenants/:id/status` | suspend/reactivate with reason |
-| GET | `/subscriptions` | filter by status/plan/renewal |
-| PATCH | `/subscriptions/:id` | change plan, extend trial, set period |
-| POST | `/subscriptions/:id/payments` | record manual payment → activates |
-| GET / POST / PATCH | `/plans`, `/plans/:id`, `/plans/:id/features` | |
-| GET | `/platform-reports` | |
-| GET | `/audit-logs` | platform + tenant events |
-| GET / POST | `/admins` | manage Super Admin users (MFA enforced) |
+| GET | `/me` | the signed-in admin |
+| GET | `/dashboard` | businesses by status, subscriptions by status and plan, estimated MRR (annual ÷ 12), signups in the last 30 days, active users, open requests |
+| GET | `/tenants?search&status&page&pageSize` | businesses with plan, effective status and member count; no business data |
+| GET | `/tenants/:id?reason=…` | **reason required**, audited as `admin.tenant_viewed`; owners, subscriptions, payments, usage |
+| PATCH | `/tenants/:id/status` | `{ status: active\|suspended, reason }` |
+| GET | `/subscriptions?status&planCode` | with effective status |
+| PATCH | `/subscriptions/:id` | `{ planId?, billingCycle?, trialEndDate?, graceDays?, status?, reason }` |
+| POST | `/subscriptions/:id/payments` | `{ amount, paymentReference, paymentDate?, planId?, billingCycle? }` — activates for one period, starting after the paid-up date when paying early, otherwise today |
+| GET / POST / PATCH | `/plans`, `/plans/:id` | prices, trial days, status (retired plans aren't offered), `features[]` (`max_users`, `max_invoices_month`, `custom_reports`; limit `null` = unlimited) |
+| GET / PATCH | `/subscription-requests`, `/subscription-requests/:id` | open, done or declined |
+| GET | `/audit-logs?tenantId&actorType&action` | platform and tenant events |
+| POST | `/jobs/subscription-lifecycle` | saves today's effective status on every subscription; idempotent. **A daily scheduler still needs setting up at deployment.** |
+| GET / POST | `/admins` | list; add `{ authProviderId, email, fullName }` |
+
+*Not built yet: assisted tenant creation (`POST /tenants`) and `/platform-reports`. The Next.js admin portal screens follow.*
 
 ---
 

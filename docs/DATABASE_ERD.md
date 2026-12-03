@@ -37,7 +37,7 @@
 | Owner (e.g. `neondb_owner`) | Login | Migrations only | DDL; owns all tables. On Neon it also has `BYPASSRLS`. |
 | `invoiceflow_app` | **No login** (created by migration 0003) | Every API transaction, via `SET LOCAL ROLE` | Least-privilege DML per table, **subject to RLS** (`NOBYPASSRLS`, owns nothing); `audit_logs` INSERT/SELECT only |
 | API login role | Login | NestJS tenant API connection | Membership in `invoiceflow_app` with `SET` only. In development this is the owner; **staging and production must use a separate non-owner login** so a query that skips the transaction manager can't bypass RLS. |
-| `invoiceflow_admin` | — | Super Admin API (Sprint 9) | Cross-tenant read via explicit admin policies; every query audited |
+| `invoiceflow_admin` | **No login** (created by migration 0017) | Every Super Admin API transaction, via `SET LOCAL ROLE` | `NOBYPASSRLS`. Reads tenants, users, memberships, invitations and invoices (for usage counts) through `admin_read` policies; manages plans, features, subscriptions, payments and requests; updates only `tenants.status`; inserts audit rows only as `super_admin` or `system`. **No access to customers, suppliers, items, receipts, bills, expenses, banking or VAT rows.** |
 | `invoiceflow_report` | — | Reporting (optional read replica) | `SELECT`, subject to RLS |
 
 ---

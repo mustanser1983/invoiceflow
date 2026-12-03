@@ -7,6 +7,7 @@ describe('loadEnv', () => {
       PORT: 3000,
       DATABASE_URL: undefined,
       FIREBASE_PROJECT_ID: undefined,
+      ADMIN_FIREBASE_PROJECT_ID: undefined,
     });
   });
 

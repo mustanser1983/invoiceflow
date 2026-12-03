@@ -5,6 +5,8 @@ export interface VerifiedIdentity {
   email: string | undefined;
   emailVerified: boolean;
   name: string | undefined;
+  /** True when the sign-in used a second factor (required for Super Admins). */
+  mfa?: boolean;
 }
 
 /** Thrown when a token is missing, malformed, expired or revoked. */
@@ -24,6 +26,8 @@ export interface AuthProvider {
 }
 
 export const AUTH_PROVIDER = Symbol('AUTH_PROVIDER');
+/** Separate identity realm for platform staff (ADR-0002): its own project and audience. */
+export const ADMIN_AUTH_PROVIDER = Symbol('ADMIN_AUTH_PROVIDER');
 
 export function authSubject(identity: Pick<VerifiedIdentity, 'provider' | 'providerUserId'>) {
   return `${identity.provider}:${identity.providerUserId}`;
